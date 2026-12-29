@@ -28,8 +28,7 @@ PSNR in dB on frames and photos held out from training (higher is better):
 | Big Buck Bunny (unseen film), clean | 41.26 | 42.14 | 42.25 |
 | Big Buck Bunny (unseen film), JPEG 80 | 38.56 | 38.82 | 38.95 |
 
-The gains over bicubic are real but modest, and small on compressed sources. It has
-not been compared with FSR1 or Nvidia's upscaler, or judged by eye on a TV.
+The gains over bicubic are real but modest, and small on compressed sources. It is compared with FSR1 below, not with Nvidia's upscaler, and not judged on a TV.
 These models were trained with JPEG damage; see below for real video codecs.
 
 ## With real video compression
@@ -48,6 +47,33 @@ Gains on compressed video are small (0 to 0.4 dB over bicubic across both test
 films), and codec training did not meaningfully change that: it was up to 0.07 dB
 better on compressed clips and up to 0.33 dB worse on clean ones. So the JPEG
 trained weights stay. A likely limit is the network size, not yet tested.
+
+## FSR1 and larger models
+
+Same clips, all our models trained on H.264/HEVC damage. `deep` is 8 channels with
+6 middle layers, `large` is 16 channels with 4 (about 5x the arithmetic of
+`quality`). PSNR in dB:
+
+| Big Buck Bunny clips | FSR1 (EASU+RCAS) | fast | quality | deep | large |
+|---|---|---|---|---|---|
+| clean | 37.24 | 39.53 | 39.60 | 39.62 | 39.63 |
+| H.264 CRF 23 | 34.56 | 35.46 | 35.60 | 35.60 | 35.71 |
+| HEVC CRF 28 | 34.40 | 35.17 | 35.29 | 35.29 | 35.38 |
+
+- A larger network gains about 0.1 dB on compressed clips, so size alone is not
+  the fix. `large` at 1080p24 would need about 1 TFLOP/s, too much for the X1+.
+- PSNR penalises sharpening. In enlarged crops FSR1 looks clearly crisper than our
+  models, which look close to bicubic. It also sharpens compression noise. A few
+  crops judged on a PC screen are not a viewing test.
+- Likely next step, untried: train with a loss that rewards sharp detail, not just
+  pixel accuracy.
+
+FSR1 was run from AMD's official headers:
+
+    git clone https://github.com/GPUOpen-Effects/FidelityFX-FSR
+    python3 train/evaluate.py --models models --test frames/test-bbb --fsr FidelityFX-FSR
+
+(needs `moderngl`; RCAS sharpness 0.2)
 
 ## Cost (estimated from the network size, not measured)
 
@@ -89,7 +115,7 @@ from the JPEG pipeline in commit bc1d738. Needs `torch`, `numpy`, `pillow`,
 
 1. Benchmark on stock firmware, then on the Android 16 build (mesa/nouveau, which
    may perform differently).
-2. Try a larger network if the Shield has time to spare, and compare against FSR1.
+2. Improve visible sharpness, and benchmark FSR1 alongside on the Shield.
 3. Hook video layers in the system compositor (SurfaceFlinger) so every app benefits.
    Luma only is upscaled; chroma keeps normal scaling. HDR and protected buffers
    should bypass it. This part is not designed in detail or written.

@@ -2,13 +2,14 @@
 import torch.nn as nn
 import torch.nn.functional as F
 
-SIZES = {"fast": (4, 3), "quality": (8, 3)}  # (channels, middle layers)
+SIZES = {"fast": (4, 3), "quality": (8, 3)}  # (channels, middle layers), exported
+TRIALS = {"deep": (8, 6), "large": (16, 4)}  # bigger, for comparison only
 
 
 class Net(nn.Module):
     def __init__(self, size):
         super().__init__()
-        c, n = SIZES[size]
+        c, n = {**SIZES, **TRIALS}[size]
         chans = [1] + [c] * (n + 1) + [4]
         self.convs = nn.ModuleList(
             nn.Conv2d(a, b, 3, padding=1, padding_mode="replicate")
