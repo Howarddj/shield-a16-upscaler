@@ -17,18 +17,20 @@ Part of the Shield Android 16 project, tracked in
 
 ## Quality so far
 
-PSNR on two held-out photos (higher is better):
+PSNR in dB on frames and photos held out from training (higher is better):
 
-| | clean source | JPEG 80 source |
-|---|---|---|
-| bicubic | 31.79 dB | 30.55 dB |
-| fast | 32.27 dB | 30.65 dB |
-| quality | 32.15 dB | 30.71 dB |
+| test | bicubic | fast | quality |
+|---|---|---|---|
+| two photos, clean | 31.79 | 32.38 | 32.55 |
+| two photos, JPEG 80 | 30.55 | 30.73 | 30.84 |
+| Tears of Steel (later scenes), clean | 41.06 | 41.96 | 42.06 |
+| Tears of Steel (later scenes), JPEG 80 | 38.16 | 38.38 | 38.51 |
+| Big Buck Bunny (unseen film), clean | 41.26 | 42.14 | 42.25 |
+| Big Buck Bunny (unseen film), JPEG 80 | 38.56 | 38.82 | 38.95 |
 
-This is a small improvement. Training 70,000 steps instead of 20,000 did not raise
-it. The likely limit is the training data (a few sample photos and drawn shapes),
-not proven. `quality` is not clearly better than `fast` yet, so start with `fast`.
-It has not been compared with FSR1 or Nvidia's upscaler.
+The gains over bicubic are real but modest, and small on compressed sources. It has
+not been compared with FSR1 or Nvidia's upscaler, or judged by eye on a TV.
+Compression is simulated with JPEG, not H.264/HEVC.
 
 ## Cost (estimated from the network size, not measured)
 
@@ -54,28 +56,37 @@ video needs under 41.7 ms per frame, with room to spare for decode and display.
 
 It only activates when the output is more than 1.2x the video size.
 
-## Train on your own frames
+## Train
 
-Extract HD frames from good-quality video into a folder, then:
+The shipped weights use frames from two films:
 
-    python3 train/train.py fast --images frames/
-    python3 train/train.py quality --images frames/
+    sh train/fetch_frames.sh
+    python3 train/train.py fast --steps 40000 --images frames/train-tos frames/train-sintel --test frames/test-tos frames/test-bbb
+    python3 train/train.py quality --steps 40000 --images frames/train-tos frames/train-sintel --test frames/test-tos frames/test-bbb
     make export test
 
-Needs `torch`, `numpy`, `pillow`, `scikit-image`.
+`--images` takes any folders of HD frames. Needs `torch`, `numpy`, `pillow`,
+`scikit-image`.
 
 ## Path into the ROM
 
 1. Benchmark on stock firmware, then on the Android 16 build (mesa/nouveau, which
    may perform differently).
-2. Train on real video frames and compare against FSR1.
+2. Simulate video codec damage in training and compare against FSR1.
 3. Hook video layers in the system compositor (SurfaceFlinger) so every app benefits.
    Luma only is upscaled; chroma keeps normal scaling. HDR and protected buffers
    should bypass it. This part is not designed in detail or written.
 
 Hardware video decode on the Android 16 tree is a separate, still open, requirement.
 
-## Training data
+## Training data and attribution
 
-Sample images bundled with scikit-image (see the README in `skimage/data` for each
-image's licence; check these before redistributing weights) and drawn text/shapes.
+Frames from the Blender open movies, via media.xiph.org, under Creative Commons
+Attribution 3.0:
+
+- Tears of Steel, (CC) Blender Foundation, mango.blender.org
+- Sintel, (c) Blender Foundation, durian.blender.org
+
+Big Buck Bunny ((c) Blender Foundation, peach.blender.org) is used for testing only.
+Also used: sample images bundled with scikit-image (see `skimage/data/README.txt`
+for each licence) and drawn text/shapes. No film frames are stored in this repo.
