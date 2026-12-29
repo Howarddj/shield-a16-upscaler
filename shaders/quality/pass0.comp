@@ -1,0 +1,45 @@
+#version 310 es
+precision highp float;
+precision highp int;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform highp sampler2D in0;
+layout(rgba16f, binding = 0) writeonly uniform highp image2D out0;
+layout(rgba16f, binding = 1) writeonly uniform highp image2D out1;
+void main() {
+  ivec2 size = textureSize(in0, 0);
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(p, size))) return;
+  vec4 o0 = vec4(1.99305654e-01, 1.82659119e-01, 1.45558938e-01, 2.32941911e-01);
+  vec4 o1 = vec4(1.61768332e-01, -2.73358941e-01, 4.01736230e-01, 5.54355560e-04);
+  vec4 t0_0 = texelFetch(in0, clamp(p + ivec2(-1, -1), ivec2(0), size - 1), 0);
+  o0 += vec4(1.17896087e-01, 2.30508428e-02, -2.76143551e-02, 1.50157856e-02) * (t0_0.x - 0.5);
+  o1 += vec4(-4.46023308e-02, -1.19305782e-01, 1.04521245e-01, 1.19473320e-02) * (t0_0.x - 0.5);
+  vec4 t0_1 = texelFetch(in0, clamp(p + ivec2(0, -1), ivec2(0), size - 1), 0);
+  o0 += vec4(3.08557987e-01, -8.18958953e-02, -2.22107112e-01, -3.12001705e-01) * (t0_1.x - 0.5);
+  o1 += vec4(8.97714913e-01, 8.88229668e-01, -2.37340733e-01, 5.16583622e-02) * (t0_1.x - 0.5);
+  vec4 t0_2 = texelFetch(in0, clamp(p + ivec2(1, -1), ivec2(0), size - 1), 0);
+  o0 += vec4(-3.92173324e-03, -3.94490454e-03, -6.71119243e-02, 7.36169741e-02) * (t0_2.x - 0.5);
+  o1 += vec4(-1.20583341e-01, 5.54967858e-02, 4.69895825e-02, 1.94609594e-02) * (t0_2.x - 0.5);
+  vec4 t0_3 = texelFetch(in0, clamp(p + ivec2(-1, 0), ivec2(0), size - 1), 0);
+  o0 += vec4(-2.29608327e-01, -3.10264230e-01, 5.61348684e-02, -2.62246072e-01) * (t0_3.x - 0.5);
+  o1 += vec4(-5.32096885e-02, -2.17801109e-01, -5.80368564e-03, 1.00755440e-02) * (t0_3.x - 0.5);
+  vec4 t0_4 = texelFetch(in0, clamp(p + ivec2(0, 0), ivec2(0), size - 1), 0);
+  o0 += vec4(-4.20136452e-02, -7.39800572e-01, -1.42243486e-02, 7.16671526e-01) * (t0_4.x - 0.5);
+  o1 += vec4(-9.71962661e-02, 7.11773574e-01, -7.02475250e-01, 8.82322133e-01) * (t0_4.x - 0.5);
+  vec4 t0_5 = texelFetch(in0, clamp(p + ivec2(1, 0), ivec2(0), size - 1), 0);
+  o0 += vec4(1.40957031e-02, 2.31379464e-01, 3.75497043e-01, -2.71093715e-02) * (t0_5.x - 0.5);
+  o1 += vec4(-5.56014292e-02, 4.22183722e-02, -5.77664971e-02, 2.33507417e-02) * (t0_5.x - 0.5);
+  vec4 t0_6 = texelFetch(in0, clamp(p + ivec2(-1, 1), ivec2(0), size - 1), 0);
+  o0 += vec4(-1.68179628e-02, 9.38410088e-02, 9.35812220e-02, -7.63905942e-02) * (t0_6.x - 0.5);
+  o1 += vec4(3.15506905e-02, -7.44597241e-02, 4.47520316e-02, 7.19428360e-02) * (t0_6.x - 0.5);
+  vec4 t0_7 = texelFetch(in0, clamp(p + ivec2(0, 1), ivec2(0), size - 1), 0);
+  o0 += vec4(1.20057166e-01, 1.24649525e-01, 1.28907725e-01, -2.87486613e-01) * (t0_7.x - 0.5);
+  o1 += vec4(5.01136202e-03, -2.12665170e-01, 1.54118305e-02, -1.01466489e+00) * (t0_7.x - 0.5);
+  vec4 t0_8 = texelFetch(in0, clamp(p + ivec2(1, 1), ivec2(0), size - 1), 0);
+  o0 += vec4(-1.20631391e-02, 9.25292894e-02, 1.10293150e-01, -2.79938970e-02) * (t0_8.x - 0.5);
+  o1 += vec4(2.44629215e-02, -7.30853677e-02, 3.69731034e-03, -4.71860133e-02) * (t0_8.x - 0.5);
+  o0 = max(o0, o0 * 0.1);
+  o1 = max(o1, o1 * 0.1);
+  imageStore(out0, p, o0);
+  imageStore(out1, p, o1);
+}

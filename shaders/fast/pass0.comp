@@ -1,0 +1,32 @@
+#version 310 es
+precision highp float;
+precision highp int;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform highp sampler2D in0;
+layout(rgba16f, binding = 0) writeonly uniform highp image2D out0;
+void main() {
+  ivec2 size = textureSize(in0, 0);
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy);
+  if (any(greaterThanEqual(p, size))) return;
+  vec4 o0 = vec4(-2.42294788e-01, 4.82259542e-01, 2.86179125e-01, 5.76163232e-01);
+  vec4 t0_0 = texelFetch(in0, clamp(p + ivec2(-1, -1), ivec2(0), size - 1), 0);
+  o0 += vec4(1.15495406e-01, 1.09545946e-01, -5.53828012e-03, -2.00058401e-01) * (t0_0.x - 0.5);
+  vec4 t0_1 = texelFetch(in0, clamp(p + ivec2(0, -1), ivec2(0), size - 1), 0);
+  o0 += vec4(3.92377786e-02, -4.86964881e-02, -5.28566726e-02, -1.30936846e-01) * (t0_1.x - 0.5);
+  vec4 t0_2 = texelFetch(in0, clamp(p + ivec2(1, -1), ivec2(0), size - 1), 0);
+  o0 += vec4(5.92179112e-02, 3.95060405e-02, 9.45969522e-02, 1.94397215e-02) * (t0_2.x - 0.5);
+  vec4 t0_3 = texelFetch(in0, clamp(p + ivec2(-1, 0), ivec2(0), size - 1), 0);
+  o0 += vec4(-1.13730371e-01, -5.96388280e-01, 4.93877113e-01, -3.79905730e-01) * (t0_3.x - 0.5);
+  vec4 t0_4 = texelFetch(in0, clamp(p + ivec2(0, 0), ivec2(0), size - 1), 0);
+  o0 += vec4(-9.92290735e-01, -4.91626382e-01, 7.41789714e-02, 1.35867178e+00) * (t0_4.x - 0.5);
+  vec4 t0_5 = texelFetch(in0, clamp(p + ivec2(1, 0), ivec2(0), size - 1), 0);
+  o0 += vec4(-1.35260001e-01, 8.07341263e-02, 3.08658391e-01, -5.32721102e-01) * (t0_5.x - 0.5);
+  vec4 t0_6 = texelFetch(in0, clamp(p + ivec2(-1, 1), ivec2(0), size - 1), 0);
+  o0 += vec4(3.27806808e-02, -1.15253597e-01, -1.29194453e-01, -1.80626422e-01) * (t0_6.x - 0.5);
+  vec4 t0_7 = texelFetch(in0, clamp(p + ivec2(0, 1), ivec2(0), size - 1), 0);
+  o0 += vec4(-8.66649970e-02, 9.96819437e-02, -5.22296876e-02, -4.77779120e-01) * (t0_7.x - 0.5);
+  vec4 t0_8 = texelFetch(in0, clamp(p + ivec2(1, 1), ivec2(0), size - 1), 0);
+  o0 += vec4(9.67469290e-02, 4.70287204e-02, 1.46400958e-01, 8.39105695e-02) * (t0_8.x - 0.5);
+  o0 = max(o0, o0 * 0.1);
+  imageStore(out0, p, o0);
+}
