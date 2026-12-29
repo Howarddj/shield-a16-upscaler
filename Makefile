@@ -13,3 +13,4 @@ export:
 
 test: upscaler
 	python3 test/verify.py
+	python3 test/levels.py

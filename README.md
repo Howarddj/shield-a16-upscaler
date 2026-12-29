@@ -30,7 +30,24 @@ PSNR in dB on frames and photos held out from training (higher is better):
 
 The gains over bicubic are real but modest, and small on compressed sources. It has
 not been compared with FSR1 or Nvidia's upscaler, or judged by eye on a TV.
-Compression is simulated with JPEG, not H.264/HEVC.
+These models were trained with JPEG damage; see below for real video codecs.
+
+## With real video compression
+
+Clips downscaled, encoded and decoded again (PSNR in dB). "codec" models are the
+same networks trained on H.264/HEVC damage instead of JPEG.
+
+| Big Buck Bunny clips | bicubic | quality (shipped) | quality (codec) |
+|---|---|---|---|
+| clean | 38.73 | 39.70 | 39.60 |
+| H.264 CRF 23 | 35.18 | 35.54 | 35.60 |
+| H.264 CRF 28 | 33.45 | 33.61 | 33.65 |
+| HEVC CRF 28 | 34.91 | 35.25 | 35.29 |
+
+Gains on compressed video are small (0 to 0.4 dB over bicubic across both test
+films), and codec training did not meaningfully change that: it was up to 0.07 dB
+better on compressed clips and up to 0.33 dB worse on clean ones. So the JPEG
+trained weights stay. A likely limit is the network size, not yet tested.
 
 ## Cost (estimated from the network size, not measured)
 
@@ -58,21 +75,21 @@ It only activates when the output is more than 1.2x the video size.
 
 ## Train
 
-The shipped weights use frames from two films:
-
-    sh train/fetch_frames.sh
-    python3 train/train.py fast --steps 40000 --images frames/train-tos frames/train-sintel --test frames/test-tos frames/test-bbb
-    python3 train/train.py quality --steps 40000 --images frames/train-tos frames/train-sintel --test frames/test-tos frames/test-bbb
+    sh train/fetch_frames.sh        # 8-frame clips, about 1.9 GB
+    python3 train/train.py fast --steps 40000 --images frames/train-tos frames/train-sintel
+    python3 train/train.py quality --steps 40000 --images frames/train-tos frames/train-sintel
+    python3 train/evaluate.py --models models --test frames/test-bbb frames/test-tos
     make export test
 
-`--images` takes any folders of HD frames. Needs `torch`, `numpy`, `pillow`,
-`scikit-image`.
+This trains on H.264/HEVC damage and overwrites `models/`. The shipped weights came
+from the JPEG pipeline in commit bc1d738. Needs `torch`, `numpy`, `pillow`,
+`scikit-image` and `ffmpeg` with libx264 and libx265.
 
 ## Path into the ROM
 
 1. Benchmark on stock firmware, then on the Android 16 build (mesa/nouveau, which
    may perform differently).
-2. Simulate video codec damage in training and compare against FSR1.
+2. Try a larger network if the Shield has time to spare, and compare against FSR1.
 3. Hook video layers in the system compositor (SurfaceFlinger) so every app benefits.
    Luma only is upscaled; chroma keeps normal scaling. HDR and protected buffers
    should bypass it. This part is not designed in detail or written.
