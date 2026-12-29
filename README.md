@@ -75,6 +75,31 @@ FSR1 was run from AMD's official headers:
 
 (needs `moderngl`; RCAS sharpness 0.2)
 
+## The `sharp` model
+
+The same size as `quality`, then fine-tuned with a VGG16 perceptual loss and
+sharpened targets. Scores are LPIPS (AlexNet), where **lower** looks closer to the
+original, on a third of the test frames:
+
+| test clips | FSR1 | quality | sharp |
+|---|---|---|---|
+| Big Buck Bunny, clean | 0.055 | 0.075 | 0.073 |
+| Big Buck Bunny, H.264 CRF 23 | 0.137 | 0.148 | 0.159 |
+| Big Buck Bunny, HEVC CRF 28 | 0.131 | 0.162 | 0.166 |
+| Tears of Steel, clean | 0.071 | 0.113 | 0.065 |
+| Tears of Steel, H.264 CRF 23 | 0.171 | 0.205 | 0.163 |
+| Tears of Steel, HEVC CRF 28 | 0.171 | 0.224 | 0.181 |
+
+`sharp` is visibly crisper than `quality` and scores lower in PSNR, but it does not
+clearly beat FSR1: FSR1 scores better in four of these six cases. Its gains show on
+Tears of Steel (live action) and not on Big Buck Bunny.
+
+To reproduce, after training `quality` as below:
+
+    python3 train/sharpen.py quality --init models/quality.pt --out models/sharp.pt --usm 1.0 --images frames/train-tos frames/train-sintel
+
+(needs `torchvision`; downloads VGG16 weights, about 530 MB)
+
 ## Cost (estimated from the network size, not measured)
 
 | model | multiply-adds per input pixel | 1080p24 to 4K |
@@ -115,7 +140,7 @@ from the JPEG pipeline in commit bc1d738. Needs `torch`, `numpy`, `pillow`,
 
 1. Benchmark on stock firmware, then on the Android 16 build (mesa/nouveau, which
    may perform differently).
-2. Improve visible sharpness, and benchmark FSR1 alongside on the Shield.
+2. Benchmark FSR1 and our models on the Shield. FSR1 is the fallback for the ROM.
 3. Hook video layers in the system compositor (SurfaceFlinger) so every app benefits.
    Luma only is upscaled; chroma keeps normal scaling. HDR and protected buffers
    should bypass it. This part is not designed in detail or written.

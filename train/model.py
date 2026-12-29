@@ -2,7 +2,7 @@
 import torch.nn as nn
 import torch.nn.functional as F
 
-SIZES = {"fast": (4, 3), "quality": (8, 3)}  # (channels, middle layers), exported
+SIZES = {"fast": (4, 3), "quality": (8, 3), "sharp": (8, 3)}  # (channels, middle layers), exported
 TRIALS = {"deep": (8, 6), "large": (16, 4)}  # bigger, for comparison only
 
 

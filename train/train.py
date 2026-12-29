@@ -62,7 +62,7 @@ def psnr(a, b):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("size", choices=[*SIZES, *TRIALS])
+    ap.add_argument("size", choices=["fast", "quality", *TRIALS])
     ap.add_argument("--images", type=Path, nargs="+", default=[], help="folders of 8-frame clips of HD video")
     ap.add_argument("--steps", type=int, default=20000)
     a = ap.parse_args()
