@@ -120,19 +120,43 @@ clip, four frames each:
 
 | test clips | FSR1 | low | medium | high |
 |---|---|---|---|---|
-| Big Buck Bunny, clean | 0.053 (1.15) | 0.068 (0.79) | 0.060 (0.84) | 0.066 (0.97) |
-| Big Buck Bunny, H.264 CRF 23 | 0.135 (1.48) | 0.152 (1.34) | 0.150 (1.36) | 0.159 (1.40) |
-| Big Buck Bunny, HEVC CRF 28 | 0.131 (1.55) | 0.164 (1.37) | 0.159 (1.39) | 0.165 (1.44) |
-| Tears of Steel, clean | 0.093 (2.97) | 0.134 (2.33) | 0.094 (2.39) | 0.068 (2.58) |
-| Tears of Steel, H.264 CRF 23 | 0.216 (4.41) | 0.250 (4.11) | 0.218 (4.16) | 0.199 (4.25) |
-| Tears of Steel, HEVC CRF 28 | 0.221 (4.70) | 0.271 (4.41) | 0.238 (4.45) | 0.219 (4.52) |
+| Big Buck Bunny, clean | 0.053 (1.15) | 0.069 (0.78) | 0.062 (0.83) | 0.068 (0.99) |
+| Big Buck Bunny, H.264 CRF 23 | 0.135 (1.48) | 0.153 (1.33) | 0.150 (1.35) | 0.159 (1.40) |
+| Big Buck Bunny, HEVC CRF 28 | 0.131 (1.55) | 0.165 (1.37) | 0.160 (1.39) | 0.166 (1.45) |
+| Tears of Steel, clean | 0.093 (2.97) | 0.137 (2.31) | 0.099 (2.36) | 0.069 (2.56) |
+| Tears of Steel, H.264 CRF 23 | 0.216 (4.41) | 0.253 (4.11) | 0.225 (4.15) | 0.201 (4.24) |
+| Tears of Steel, HEVC CRF 28 | 0.221 (4.70) | 0.275 (4.41) | 0.244 (4.44) | 0.220 (4.52) |
 
-`high` beats FSR1 on the live-action film (narrowly on HEVC) and loses on the
-animated one. It has not been watched in motion or on a TV.
+On the two films, `high` beats FSR1 on the live-action one (narrowly on HEVC) and
+loses on the animated one. It has not been watched in motion or on a TV.
 
-To reproduce, after training `quality`:
+## Wider camera footage
 
-    python3 train/gan.py quality --init models/quality.pt --out models/detail.pt --images frames/train-tos frames/train-sintel
+`detail.pt` was retrained with 141 CC BY camera clips added (see `FOOTAGE.tsv`).
+Tested on camera clips kept out of training, 125 frames, LPIPS / PSNR:
+
+| camera clips | FSR1 | previous high | high |
+|---|---|---|---|
+| clean | 0.034 / 43.83 | 0.028 / 45.28 | 0.026 / 45.83 |
+| H.264 CRF 23 | 0.075 / 39.89 | 0.070 / 40.35 | 0.068 / 40.49 |
+| H.264 CRF 28 | 0.103 / 37.99 | 0.102 / 38.17 | 0.100 / 38.25 |
+| HEVC CRF 28 | 0.083 / 39.47 | 0.091 / 39.91 | 0.088 / 40.04 |
+
+This is a small step: slightly better scores on camera footage, no real change on
+the two films, and no difference that is easy to see in enlarged crops. `high`
+beats FSR1 on LPIPS in three of the four cases and loses on HEVC. All the camera
+clips come from one stock library, so they are not very representative of films
+or TV.
+
+`quality` was also retrained for 200,000 steps with the same clips. It gained 0.1
+to 0.4 dB on unseen camera clips and scored worse on LPIPS (softer), so the
+shipped `quality` weights were not replaced.
+
+To reproduce the detail model:
+
+    sh train/fetch_frames.sh
+    python3 train/fetch_stock.py frames/stock
+    python3 train/gan.py quality --init models/quality.pt --out models/detail.pt --steps 12000 --images frames/train-tos frames/train-sintel frames/stock/train/*
     make export test
 
 ## Cost (estimated from the network size, not measured)
@@ -191,5 +215,9 @@ Attribution 3.0:
 - Sintel, (c) Blender Foundation, durian.blender.org
 
 Big Buck Bunny ((c) Blender Foundation, peach.blender.org) is used for testing only.
+Camera clips from Beachfront Productions (Jeffrey Beach) stock footage on
+archive.org, under Creative Commons Attribution 3.0 or 4.0; each item, title and
+licence is listed in `FOOTAGE.tsv`.
+
 Also used: sample images bundled with scikit-image (see `skimage/data/README.txt`
-for each licence) and drawn text/shapes. No film frames are stored in this repo.
+for each licence) and drawn text/shapes. No video frames are stored in this repo.

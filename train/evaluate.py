@@ -7,7 +7,7 @@ import numpy as np
 import torch
 sys.path.insert(0, str(Path(__file__).parent))
 import video
-from model import Net
+from model import SIZES, TRIALS, Net
 
 SETTINGS = {"clean": None, "H.264 CRF 23": ("h264", 23), "H.264 CRF 28": ("h264", 28),
             "HEVC CRF 28": ("hevc", 28)}
@@ -32,7 +32,8 @@ def main():
     nets = {}
     for d in a.models:
         for path in sorted(d.glob("*.pt")):
-            net = Net(path.stem)
+            size = path.stem if path.stem in {**SIZES, **TRIALS} else "quality"  # detail.pt
+            net = Net(size)
             net.load_state_dict(torch.load(path, weights_only=True))
             nets[f"{d.name}/{path.stem}"] = net
     for folder in a.test:
