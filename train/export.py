@@ -2,9 +2,8 @@
 """Turn trained weights into GLES 3.1 compute passes and an mpv user shader."""
 from pathlib import Path
 import sys
-import torch
 sys.path.insert(0, str(Path(__file__).parent))
-from model import SIZES, Net
+from model import LEVELS, SIZES, load
 
 ROOT = Path(__file__).resolve().parent.parent
 TAPS = [(dy, dx) for dy in range(3) for dx in range(3)]
@@ -51,6 +50,7 @@ def compute_pass(w, b, last):
     if last:
         head.append(f"layout(binding = {ins}) uniform highp sampler2D luma;")
         head.append("layout(r32f, binding = 0) writeonly uniform highp image2D out0;")
+        head.append("layout(location = 0) uniform float split;  // demo: plain bicubic left of this")
     else:
         head += [f"layout(rgba16f, binding = {o}) writeonly uniform highp image2D out{o};" for o in range(outs)]
 
@@ -75,7 +75,10 @@ def compute_pass(w, b, last):
                         y = m + (0 if i == 0 else 1)
                         x = n + (0 if j == 0 else 1)
                         terms.append(f"{num(wy[m] * wx[n])} * s[{y * 6 + x}]")
-                main.append(f"  imageStore(out0, p * 2 + ivec2({j}, {i}), vec4({' + '.join(terms)} + o0[{i * 2 + j}]));")
+                main.append(f"  imageStore(out0, p * 2 + ivec2({j}, {i}), vec4({' + '.join(terms)} + (float(p.x * 2 + {j}) < split * float(size.x * 2) ? 0.0 : o0[{i * 2 + j}])));")
+        main.append("  int edge = int(split * float(size.x * 2));\n"
+                    "  if (split > 0.0 && (p.x * 2 == edge || p.x * 2 + 1 == edge))\n"
+                    "    for (int y = 0; y < 2; y++) imageStore(out0, ivec2(edge, p.y * 2 + y), vec4(1.0));")
     main.append("}")
     return "\n".join(head + main) + "\n"
 
@@ -97,6 +100,8 @@ def mpv_shader(layers, size):
                     "vec4 hook() {", conv_body(w[4*o:4*o+4], b[4*o:4*o+4], fetch), "  return o0;", "}"]
         prev = names
     w, b = layers[-1]
+    out += ["//!PARAM split", "//!DESC demo mode: plain bicubic left of this fraction of the width",
+            "//!TYPE float", "//!MINIMUM 0", "//!MAXIMUM 1", "0.0"]
     out += ["//!HOOK LUMA", "//!BIND HOOKED"] + [f"//!BIND {n}" for n in prev]
     out += ["//!WIDTH HOOKED.w 2 *", "//!HEIGHT HOOKED.h 2 *", "//!WHEN OUTPUT.w HOOKED.w 1.2 * >",
             "//!DESC Upscaler output", "float cw(float x) {", "  x = abs(x);",
@@ -109,16 +114,16 @@ def mpv_shader(layers, size):
             "  for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++)",
             "    sum += cw(float(x) - f.x) * cw(float(y) - f.y) *",
             "           HOOKED_tex((base + vec2(float(x), float(y)) + 0.5) * HOOKED_pt).x;",
-            "  return vec4(sum + o0[sub.y * 2 + sub.x], 0.0, 0.0, 1.0);", "}"]
+            "  if (split > 0.0 && abs(HOOKED_pos.x - split) < 0.5 * HOOKED_pt.x) return vec4(1.0);",
+            "  return vec4(sum + (HOOKED_pos.x < split ? 0.0 : o0[sub.y * 2 + sub.x]), 0.0, 0.0, 1.0);", "}"]
     return "\n".join(out) + "\n"
 
 
 def main():
-    for size, (c, _) in SIZES.items():
-        path = ROOT / "models" / f"{size}.pt"
-        net = Net(size)
-        net.load_state_dict(torch.load(path, weights_only=True))
+    for size in [*SIZES, *LEVELS]:
+        net = load(size, ROOT / "models")
         layers = [(m.weight.detach().numpy(), m.bias.detach().numpy()) for m in net.convs]
+        c = layers[0][0].shape[0]
         d = ROOT / "shaders" / size
         d.mkdir(parents=True, exist_ok=True)
         (d / "net.txt").write_text(f"{len(layers)} {c // 4}\n")

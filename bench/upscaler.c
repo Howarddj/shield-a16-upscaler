@@ -1,6 +1,8 @@
 /* Runs the upscaler compute passes headless through EGL, on Android or Linux.
  *   upscaler SHADER_DIR WIDTH HEIGHT [FRAMES]           time the network
- *   upscaler SHADER_DIR WIDTH HEIGHT --image IN OUT     upscale raw float32 luma */
+ *   upscaler SHADER_DIR WIDTH HEIGHT --image IN OUT     upscale raw float32 luma
+ * Options: --to WxH      resize the 2x result to any output size
+ *          --split F     demo mode, plain bicubic left of fraction F of the width */
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
 #include <GLES3/gl31.h>
@@ -75,6 +77,19 @@ static double now(void) {
 #define MAX_GROUPS 2
 
 int main(int argc, char **argv) {
+    int tw = 0, th = 0, n = 0;
+    float split = 0;
+    for (int i = 0; i < argc; i++) {  /* take the options out of argv */
+        if (!strcmp(argv[i], "--to") && i + 1 < argc) {
+            if (sscanf(argv[++i], "%dx%d", &tw, &th) != 2 || tw < 1 || th < 1 || tw > 8192 || th > 8192)
+                die("bad --to size");
+        } else if (!strcmp(argv[i], "--split") && i + 1 < argc) {
+            split = atof(argv[++i]);
+        } else {
+            argv[n++] = argv[i];
+        }
+    }
+    argc = n;
     if (argc < 4) die("usage: upscaler SHADER_DIR WIDTH HEIGHT [FRAMES | --image IN OUT]");
     const char *dir = argv[1];
     int w = atoi(argv[2]), h = atoi(argv[3]), passes, groups;
@@ -100,6 +115,18 @@ int main(int argc, char **argv) {
             for (int g = 0; g < groups; g++) feat[i][g] = texture(GL_RGBA16F, w, h);
     }
     GLuint in = texture(GL_R32F, w, h), out = texture(GL_R32F, w * 2, h * 2), fbo;
+
+    GLuint resize = 0, final = out;
+    int ow = w * 2, oh = h * 2;
+    if (tw && (tw != ow || th != oh)) {
+        snprintf(path, sizeof path, "%s/../resize.comp", dir);
+        resize = build(path);
+        final = texture(GL_R32F, tw, th);
+        ow = tw;
+        oh = th;
+    }
+    glUseProgram(prog[passes - 1]);
+    glUniform1f(0, split);
 
     float *src = malloc((size_t)w * h * sizeof *src);
     if (!src) die("out of memory");
@@ -137,6 +164,14 @@ int main(int argc, char **argv) {
             glDispatchCompute((w + 7) / 8, (h + 7) / 8, 1);
             glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
         }
+        if (resize) {
+            glUseProgram(resize);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, out);
+            glBindImageTexture(0, final, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_R32F);
+            glDispatchCompute((ow + 7) / 8, (oh + 7) / 8, 1);
+            glMemoryBarrier(GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
+        }
         glFinish();
     }
     double ms = (now() - start) / frames;
@@ -144,19 +179,19 @@ int main(int argc, char **argv) {
 
     if (image) {
         /* ES cannot read R32F textures directly; read as RGBA floats */
-        float *rgba = malloc((size_t)w * h * 16 * sizeof *rgba);
+        float *rgba = malloc((size_t)ow * oh * 4 * sizeof *rgba);
         if (!rgba) die("out of memory");
         glGenFramebuffers(1, &fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, out, 0);
-        glReadPixels(0, 0, w * 2, h * 2, GL_RGBA, GL_FLOAT, rgba);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, final, 0);
+        glReadPixels(0, 0, ow, oh, GL_RGBA, GL_FLOAT, rgba);
         if (glGetError() != GL_NO_ERROR) die("readback failed");
         FILE *f = fopen(argv[6], "wb");
         if (!f) die("cannot write output");
-        for (int i = 0; i < w * h * 4; i++) fwrite(&rgba[i * 4], sizeof(float), 1, f);
+        for (int i = 0; i < ow * oh; i++) fwrite(&rgba[i * 4], sizeof(float), 1, f);
         fclose(f);
     } else {
-        printf("%dx%d -> %dx%d: %.2f ms per frame (%.1f fps)\n", w, h, w * 2, h * 2, ms, 1000 / ms);
+        printf("%dx%d -> %dx%d: %.2f ms per frame (%.1f fps)\n", w, h, ow, oh, ms, 1000 / ms);
     }
     return 0;
 }

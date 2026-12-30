@@ -100,6 +100,41 @@ To reproduce, after training `quality` as below:
 
 (needs `torchvision`; downloads VGG16 weights, about 530 MB)
 
+## Detail levels, demo mode, any size
+
+Modelled on the controls of Nvidia's upscaler. `low`, `medium` and `high` mix the
+`quality` weights with a copy fine-tuned with an adversarial (GAN) loss, so each
+level costs the same to run. Nothing here uses Nvidia code, weights or output.
+
+    mpv --vo=gpu-next --fs --glsl-shaders=mpv/shield-upscaler_high.glsl video.mkv
+    # demo mode: plain bicubic on the left half, the model on the right
+    mpv --vo=gpu-next --fs --glsl-shaders=mpv/shield-upscaler_high.glsl --glsl-shader-opts=split=0.5 video.mkv
+    # benchmark tool: any output size, and demo mode
+    ./upscaler-arm64 shaders/high 1280 720 --to 3840x2160 --split 0.5
+
+The network doubles the picture, then a bicubic pass fits it to the screen.
+
+Perceptual score (LPIPS, **lower** is closer to the original), and in brackets how
+much the error changes from frame to frame (lower is steadier). Every second test
+clip, four frames each:
+
+| test clips | FSR1 | low | medium | high |
+|---|---|---|---|---|
+| Big Buck Bunny, clean | 0.053 (1.15) | 0.068 (0.79) | 0.060 (0.84) | 0.066 (0.97) |
+| Big Buck Bunny, H.264 CRF 23 | 0.135 (1.48) | 0.152 (1.34) | 0.150 (1.36) | 0.159 (1.40) |
+| Big Buck Bunny, HEVC CRF 28 | 0.131 (1.55) | 0.164 (1.37) | 0.159 (1.39) | 0.165 (1.44) |
+| Tears of Steel, clean | 0.093 (2.97) | 0.134 (2.33) | 0.094 (2.39) | 0.068 (2.58) |
+| Tears of Steel, H.264 CRF 23 | 0.216 (4.41) | 0.250 (4.11) | 0.218 (4.16) | 0.199 (4.25) |
+| Tears of Steel, HEVC CRF 28 | 0.221 (4.70) | 0.271 (4.41) | 0.238 (4.45) | 0.219 (4.52) |
+
+`high` beats FSR1 on the live-action film (narrowly on HEVC) and loses on the
+animated one. It has not been watched in motion or on a TV.
+
+To reproduce, after training `quality`:
+
+    python3 train/gan.py quality --init models/quality.pt --out models/detail.pt --images frames/train-tos frames/train-sintel
+    make export test
+
 ## Cost (estimated from the network size, not measured)
 
 | model | multiply-adds per input pixel | 1080p24 to 4K |

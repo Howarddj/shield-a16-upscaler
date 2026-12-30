@@ -1,0 +1,27 @@
+#version 310 es
+// Bicubic (a = -0.75) resize from the 2x result to the screen size.
+precision highp float;
+precision highp int;
+layout(local_size_x = 8, local_size_y = 8) in;
+layout(binding = 0) uniform highp sampler2D src;
+layout(r32f, binding = 0) writeonly uniform highp image2D dst;
+
+float cw(float x) {
+  x = abs(x);
+  if (x <= 1.0) return (1.25 * x - 2.25) * x * x + 1.0;
+  return ((-0.75 * x + 3.75) * x - 6.0) * x + 3.0;
+}
+
+void main() {
+  ivec2 p = ivec2(gl_GlobalInvocationID.xy), out_size = imageSize(dst), size = textureSize(src, 0);
+  if (any(greaterThanEqual(p, out_size))) return;
+  vec2 q = (vec2(p) + 0.5) * vec2(size) / vec2(out_size) - 0.5;
+  ivec2 base = ivec2(floor(q));
+  vec2 f = q - vec2(base);
+  float sum = 0.0;
+  for (int y = -1; y <= 2; y++)
+    for (int x = -1; x <= 2; x++)
+      sum += cw(float(x) - f.x) * cw(float(y) - f.y) *
+             texelFetch(src, clamp(base + ivec2(x, y), ivec2(0), size - 1), 0).x;
+  imageStore(dst, p, vec4(sum));
+}

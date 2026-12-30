@@ -126,6 +126,12 @@ vec4 hook() {
   o0 = max(o0, o0 * 0.1);
   return o0;
 }
+//!PARAM split
+//!DESC demo mode: plain bicubic left of this fraction of the width
+//!TYPE float
+//!MINIMUM 0
+//!MAXIMUM 1
+0.0
 //!HOOK LUMA
 //!BIND HOOKED
 //!BIND SR3_0
@@ -168,5 +174,6 @@ vec4 hook() {
   for (int y = -1; y <= 2; y++) for (int x = -1; x <= 2; x++)
     sum += cw(float(x) - f.x) * cw(float(y) - f.y) *
            HOOKED_tex((base + vec2(float(x), float(y)) + 0.5) * HOOKED_pt).x;
-  return vec4(sum + o0[sub.y * 2 + sub.x], 0.0, 0.0, 1.0);
+  if (split > 0.0 && abs(HOOKED_pos.x - split) < 0.5 * HOOKED_pt.x) return vec4(1.0);
+  return vec4(sum + (HOOKED_pos.x < split ? 0.0 : o0[sub.y * 2 + sub.x]), 0.0, 0.0, 1.0);
 }
