@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fine-tune a trained model with an adversarial loss, so it draws more texture.
     gan.py quality --init models/quality.pt --out detail.pt --images DIR..."""
-import argparse, random, sys, time
+import argparse, copy, random, sys, time
 from pathlib import Path
 import torch
 import torch.nn as nn
@@ -14,12 +14,28 @@ from model import Net
 from sharpen import Perceptual, unsharp
 
 
-def discriminator():
-    """Small patch judge: does this crop look like a real frame?"""
-    def conv(a, b, stride):
-        return [spectral_norm(nn.Conv2d(a, b, 3, stride, 1)), nn.LeakyReLU(0.2)]
-    return nn.Sequential(*conv(1, 32, 1), *conv(32, 64, 2), *conv(64, 64, 2),
-                         *conv(64, 128, 2), spectral_norm(nn.Conv2d(128, 1, 3, 1, 1)))
+class UNetJudge(nn.Module):
+    """Judges every pixel, not just patches (the discriminator design Real-ESRGAN uses)."""
+    def __init__(self, c=32):
+        super().__init__()
+        self.first = nn.Conv2d(1, c, 3, 1, 1)
+        self.down = nn.ModuleList(spectral_norm(nn.Conv2d(c * m, c * m * 2, 4, 2, 1, bias=False))
+                                  for m in (1, 2, 4))
+        self.up = nn.ModuleList(spectral_norm(nn.Conv2d(c * m * 2, c * m, 3, 1, 1, bias=False))
+                                for m in (4, 2, 1))
+        self.tail = nn.Sequential(spectral_norm(nn.Conv2d(c, c, 3, 1, 1)), nn.LeakyReLU(0.2),
+                                  nn.Conv2d(c, 1, 3, 1, 1))
+
+    def forward(self, x):
+        a = F.leaky_relu(self.first(x), 0.2)
+        skips = [a]
+        for down in self.down:
+            a = F.leaky_relu(down(a), 0.2)
+            skips.append(a)
+        for up, skip in zip(self.up, skips[-2::-1]):
+            a = F.interpolate(a, size=skip.shape[-2:], mode="bilinear", align_corners=False)
+            a = F.leaky_relu(up(a), 0.2) + skip
+        return self.tail(a)
 
 
 def main():
@@ -28,14 +44,16 @@ def main():
     ap.add_argument("--init", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--images", type=Path, nargs="+", required=True)
-    ap.add_argument("--steps", type=int, default=6000)
+    ap.add_argument("--steps", type=int, default=5000)
     ap.add_argument("--adv", type=float, default=0.1, help="weight of the adversarial loss")
     a = ap.parse_args()
     random.seed(0); torch.manual_seed(0)
     pairs = train.video_pairs(a.images) + train.pairs(data.bundled(data.TRAIN))
     net = Net(a.size)
     net.load_state_dict(torch.load(a.init, weights_only=True))
-    judge, perceptual = discriminator(), Perceptual()
+    average = copy.deepcopy(net)  # running average of the weights, which is what gets saved
+    judge, perceptual = UNetJudge(), Perceptual()
+    bce = F.binary_cross_entropy_with_logits
     opt_g = torch.optim.Adam(net.parameters(), 4e-4, betas=(0.5, 0.99))
     opt_d = torch.optim.Adam(judge.parameters(), 2e-4, betas=(0.5, 0.99))
     t0 = time.time()
@@ -45,18 +63,23 @@ def main():
         out = net(x)
 
         opt_d.zero_grad()
-        loss_d = (F.relu(1 - judge(y - 0.5)).mean() + F.relu(1 + judge(out.detach() - 0.5)).mean())
+        real, fake = judge(y - 0.5), judge(out.detach() - 0.5)
+        loss_d = bce(real, torch.ones_like(real)) + bce(fake, torch.zeros_like(fake))
         loss_d.backward(); opt_d.step()
 
         judge.requires_grad_(False)
         loss = 10 * F.l1_loss(out, y) + perceptual(out, y)
         if step > 500:  # let the judge learn something first
-            loss = loss - a.adv * judge(out - 0.5).mean()
+            verdict = judge(out - 0.5)
+            loss = loss + a.adv * bce(verdict, torch.ones_like(verdict))
         opt_g.zero_grad(); loss.backward(); opt_g.step()
         judge.requires_grad_(True)
+        with torch.no_grad():
+            for avg, new in zip(average.parameters(), net.parameters()):
+                avg.lerp_(new, max(0.001, 1 / step))
         if step % 500 == 0:
             print(step, f"g {loss.item():.4f} d {loss_d.item():.4f} {time.time()-t0:.0f}s", flush=True)
-            torch.save(net.state_dict(), a.out)
+            torch.save(average.state_dict(), a.out)
 
 
 if __name__ == "__main__":

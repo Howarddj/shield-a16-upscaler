@@ -120,43 +120,64 @@ clip, four frames each:
 
 | test clips | FSR1 | low | medium | high |
 |---|---|---|---|---|
-| Big Buck Bunny, clean | 0.053 (1.15) | 0.069 (0.78) | 0.062 (0.83) | 0.068 (0.99) |
-| Big Buck Bunny, H.264 CRF 23 | 0.135 (1.48) | 0.153 (1.33) | 0.150 (1.35) | 0.159 (1.40) |
-| Big Buck Bunny, HEVC CRF 28 | 0.131 (1.55) | 0.165 (1.37) | 0.160 (1.39) | 0.166 (1.45) |
-| Tears of Steel, clean | 0.093 (2.97) | 0.137 (2.31) | 0.099 (2.36) | 0.069 (2.56) |
-| Tears of Steel, H.264 CRF 23 | 0.216 (4.41) | 0.253 (4.11) | 0.225 (4.15) | 0.201 (4.24) |
-| Tears of Steel, HEVC CRF 28 | 0.221 (4.70) | 0.275 (4.41) | 0.244 (4.44) | 0.220 (4.52) |
+| Big Buck Bunny, clean | 0.053 (1.15) | 0.064 (0.78) | 0.055 (0.82) | 0.061 (0.92) |
+| Big Buck Bunny, H.264 CRF 23 | 0.135 (1.48) | 0.149 (1.34) | 0.146 (1.35) | 0.157 (1.38) |
+| Big Buck Bunny, HEVC CRF 28 | 0.131 (1.55) | 0.160 (1.37) | 0.154 (1.39) | 0.160 (1.43) |
+| Tears of Steel, clean | 0.093 (2.97) | 0.130 (2.32) | 0.095 (2.36) | 0.066 (2.49) |
+| Tears of Steel, H.264 CRF 23 | 0.216 (4.41) | 0.248 (4.11) | 0.223 (4.15) | 0.201 (4.22) |
+| Tears of Steel, HEVC CRF 28 | 0.221 (4.70) | 0.269 (4.41) | 0.241 (4.44) | 0.219 (4.50) |
 
 On the two films, `high` beats FSR1 on the live-action one (narrowly on HEVC) and
 loses on the animated one. It has not been watched in motion or on a TV.
 
 ## Wider camera footage
 
-`detail.pt` was retrained with 141 CC BY camera clips added (see `FOOTAGE.tsv`).
-Tested on camera clips kept out of training, 125 frames, LPIPS / PSNR:
+141 CC BY camera clips (see `FOOTAGE.tsv`) were added to the training data. All
+come from one stock library, so they are not very representative of films or TV.
+`quality` was also retrained for 200,000 steps with them: 0.1 to 0.4 dB better on
+unseen camera clips but softer by LPIPS, so the shipped `quality` weights stayed.
 
-| camera clips | FSR1 | previous high | high |
-|---|---|---|---|
-| clean | 0.034 / 43.83 | 0.028 / 45.28 | 0.026 / 45.83 |
-| H.264 CRF 23 | 0.075 / 39.89 | 0.070 / 40.35 | 0.068 / 40.49 |
-| H.264 CRF 28 | 0.103 / 37.99 | 0.102 / 38.17 | 0.100 / 38.25 |
-| HEVC CRF 28 | 0.083 / 39.47 | 0.091 / 39.91 | 0.088 / 40.04 |
+## Compared with other open upscalers
 
-This is a small step: slightly better scores on camera footage, no real change on
-the two films, and no difference that is easy to see in enlarged crops. `high`
-beats FSR1 on LPIPS in three of the four cases and loses on HEVC. All the camera
-clips come from one stock library, so they are not very representative of films
-or TV.
+Studied: Real-ESRGAN, Anime4K, waifu2x, ArtCNN, ECBSR and the ncnn-vulkan ports.
+Those that run as real-time video shaders were measured on the same unseen clips,
+each with their published weights. LPIPS (lower is better) / PSNR in dB, one frame
+from each of 42 camera and 20 film clips:
 
-`quality` was also retrained for 200,000 steps with the same clips. It gained 0.1
-to 0.4 dB on unseen camera clips and scored worse on LPIPS (softer), so the
-shipped `quality` weights were not replaced.
+| test | FSR1 | Anime4K CNN S | Anime4K GAN S | ArtCNN C4F16 | our high |
+|---|---|---|---|---|---|
+| camera, clean | 0.035 / 44.02 | 0.042 / 46.71 | 0.025 / 45.12 | 0.031 / 48.08 | 0.025 / 46.40 |
+| camera, H.264 CRF 23 | 0.082 / 40.06 | 0.084 / 40.79 | 0.076 / 40.24 | 0.076 / 40.90 | 0.076 / 40.68 |
+| camera, HEVC CRF 28 | 0.088 / 39.55 | 0.100 / 40.20 | 0.087 / 39.78 | 0.091 / 40.32 | 0.094 / 40.13 |
+| Big Buck Bunny, clean | 0.051 / 37.22 | 0.060 / 39.29 | 0.040 / 38.22 | 0.049 / 40.02 | 0.059 / 39.14 |
+| Big Buck Bunny, H.264 CRF 23 | 0.148 / 34.59 | 0.150 / 35.35 | 0.152 / 34.81 | 0.144 / 35.46 | 0.165 / 35.22 |
+| Big Buck Bunny, HEVC CRF 28 | 0.152 / 34.38 | 0.170 / 35.03 | 0.160 / 34.65 | 0.164 / 35.13 | 0.180 / 34.96 |
+| Tears of Steel, clean | 0.073 / 38.64 | 0.098 / 41.53 | 0.042 / 40.33 | 0.081 / 42.55 | 0.049 / 41.35 |
+| Tears of Steel, H.264 CRF 23 | 0.176 / 34.74 | 0.193 / 35.36 | 0.160 / 34.97 | 0.179 / 35.39 | 0.167 / 35.17 |
+| Tears of Steel, HEVC CRF 28 | 0.183 / 34.15 | 0.215 / 34.68 | 0.173 / 34.39 | 0.199 / 34.70 | 0.186 / 34.55 |
 
-To reproduce the detail model:
+Approximate arithmetic per input pixel, counted from the shaders: Anime4K CNN S
+about 1000 multiply-adds, our models about 2150, Anime4K GAN S about 4300, ArtCNN
+C4F16 about 12000. Anime4K and ArtCNN are made for anime; these are not anime.
+
+- `high` is still behind Anime4K GAN S on the two films, and about level on camera
+  clips with H.264. FSR1 is beaten by several of these on LPIPS.
+- Ideas tried at our size, each against an identically trained control: ECBSR's
+  reparameterised blocks and Anime4K's dense CReLU layout. Neither helped.
+- Real-ESRGAN's per-pixel U-Net discriminator and weight averaging helped `high` a
+  little (0.2 to 0.4 dB and slightly better LPIPS on clean clips, level on
+  compressed ones). This is the shipped `high`.
+- A model with about twice our arithmetic (8 channels, 8 middle layers), detail
+  trained for 3500 steps, gained 0.2 to 0.5 dB over `high` with about the same
+  LPIPS. So size alone does not explain Anime4K GAN S's lead. Not shipped.
+- waifu2x, Real-ESRGAN's own models and the ncnn-vulkan tools were read, not
+  measured: they are built for much heavier work than real-time video on this chip.
+
+The detail model is trained with `train/gan.py`, which now uses that method:
 
     sh train/fetch_frames.sh
     python3 train/fetch_stock.py frames/stock
-    python3 train/gan.py quality --init models/quality.pt --out models/detail.pt --steps 12000 --images frames/train-tos frames/train-sintel frames/stock/train/*
+    python3 train/gan.py quality --init models/quality.pt --out models/detail.pt --steps 5000 --images frames/train-tos frames/train-sintel frames/stock/train/*
     make export test
 
 ## Cost (estimated from the network size, not measured)
