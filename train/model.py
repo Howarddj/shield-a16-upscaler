@@ -4,7 +4,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 SIZES = {"fast": (4, 3), "quality": (8, 3), "sharp": (8, 3)}  # (channels, middle layers), exported
-TRIALS = {"deep": (8, 6), "large": (16, 4)}  # bigger, for comparison only
+TRIALS = {"deep": (8, 6), "large": (16, 4), "big": (8, 8)}  # bigger, for comparison only
 
 
 # Detail levels: a mix of the "quality" weights and the adversarially trained ones,

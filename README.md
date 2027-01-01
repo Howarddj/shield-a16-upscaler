@@ -180,6 +180,16 @@ The detail model is trained with `train/gan.py`, which now uses that method:
     python3 train/gan.py quality --init models/quality.pt --out models/detail.pt --steps 5000 --images frames/train-tos frames/train-sintel frames/stock/train/*
     make export test
 
+## Training on a PC with an NVIDIA GPU
+
+    pc/run.sh WORK_DIR
+
+Sets up Python packages, downloads the training footage, trains five variants of
+`high` and writes `WORK_DIR/results/results.md`, comparing them with the shipped
+level and Anime4K GAN S. Nothing in the repo is changed. Tried end to end on a CPU
+with two training steps per stage; not yet run on a GPU. The variants are picked
+on the same clips they are reported on, so treat small differences as noise.
+
 ## Cost (estimated from the network size, not measured)
 
 | model | multiply-adds per input pixel | 1080p24 to 4K |

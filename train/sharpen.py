@@ -33,7 +33,7 @@ class Perceptual(torch.nn.Module):
 
 def unsharp(x, amount):
     """Sharpen the target a little, so the model learns crisper edges."""
-    k = torch.tensor([1.0, 2.0, 1.0]) / 4
+    k = torch.tensor([1.0, 2.0, 1.0], device=x.device) / 4
     blur = F.conv2d(F.pad(x, (1, 1, 1, 1), mode="replicate"), torch.outer(k, k)[None, None])
     return (x + amount * (x - blur)).clamp(0, 1)
 

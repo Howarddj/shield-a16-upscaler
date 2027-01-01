@@ -46,20 +46,24 @@ def main():
     ap.add_argument("--images", type=Path, nargs="+", required=True)
     ap.add_argument("--steps", type=int, default=5000)
     ap.add_argument("--adv", type=float, default=0.1, help="weight of the adversarial loss")
+    ap.add_argument("--l1", type=float, default=10.0, help="weight of the pixel loss")
+    ap.add_argument("--usm", type=float, default=0.5, help="target sharpening amount")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
     random.seed(0); torch.manual_seed(0)
     pairs = train.video_pairs(a.images) + train.pairs(data.bundled(data.TRAIN))
     net = Net(a.size)
     net.load_state_dict(torch.load(a.init, weights_only=True))
+    net.to(a.device)
     average = copy.deepcopy(net)  # running average of the weights, which is what gets saved
-    judge, perceptual = UNetJudge(), Perceptual()
+    judge, perceptual = UNetJudge().to(a.device), Perceptual().to(a.device)
     bce = F.binary_cross_entropy_with_logits
     opt_g = torch.optim.Adam(net.parameters(), 4e-4, betas=(0.5, 0.99))
     opt_d = torch.optim.Adam(judge.parameters(), 2e-4, betas=(0.5, 0.99))
     t0 = time.time()
     for step in range(1, a.steps + 1):
-        x, y = train.batch(pairs, n=8)
-        y = unsharp(y, 0.5)
+        x, y = (v.to(a.device) for v in train.batch(pairs, n=8))
+        y = unsharp(y, a.usm)
         out = net(x)
 
         opt_d.zero_grad()
@@ -68,7 +72,7 @@ def main():
         loss_d.backward(); opt_d.step()
 
         judge.requires_grad_(False)
-        loss = 10 * F.l1_loss(out, y) + perceptual(out, y)
+        loss = a.l1 * F.l1_loss(out, y) + perceptual(out, y)
         if step > 500:  # let the judge learn something first
             verdict = judge(out - 0.5)
             loss = loss + a.adv * bce(verdict, torch.ones_like(verdict))
@@ -77,9 +81,11 @@ def main():
         with torch.no_grad():
             for avg, new in zip(average.parameters(), net.parameters()):
                 avg.lerp_(new, max(0.001, 1 / step))
-        if step % 500 == 0:
-            print(step, f"g {loss.item():.4f} d {loss_d.item():.4f} {time.time()-t0:.0f}s", flush=True)
-            torch.save(average.state_dict(), a.out)
+        if step % 500 == 0 or step == a.steps:
+            spent = time.time() - t0
+            print(f"step {step}/{a.steps}  g {loss.item():.4f}  d {loss_d.item():.4f}  "
+                  f"{spent/60:.0f} min gone, about {spent/step*(a.steps-step)/60:.0f} min left", flush=True)
+            torch.save({k: v.cpu() for k, v in average.state_dict().items()}, a.out)
 
 
 if __name__ == "__main__":

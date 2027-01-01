@@ -65,6 +65,8 @@ def main():
     ap.add_argument("size", choices=["fast", "quality", *TRIALS])
     ap.add_argument("--images", type=Path, nargs="+", default=[], help="folders of 8-frame clips of HD video")
     ap.add_argument("--steps", type=int, default=20000)
+    ap.add_argument("--out", type=Path, help="weights file, default models/SIZE.pt")
+    ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
     random.seed(0); torch.manual_seed(0)
     imgs = data.bundled(data.TRAIN) + [data.drawn(i) for i in range(12)]
@@ -74,16 +76,21 @@ def main():
         print(len(crops), "video crops", flush=True)
         ps = crops + ps
     net = Net(a.size)
-    opt = torch.optim.Adam(net.parameters(), 3e-3)
+    if a.size == "big":  # PyTorch's default start leaves a net this deep stuck at bicubic
+        for c in net.convs[:-1]:
+            torch.nn.init.kaiming_normal_(c.weight, a=0.1, nonlinearity="leaky_relu")
+            torch.nn.init.zeros_(c.bias)
+    net.to(a.device)
+    opt = torch.optim.Adam(net.parameters(), 2e-3 if a.size == "big" else 3e-3)
     sch = torch.optim.lr_scheduler.CosineAnnealingLR(opt, a.steps, 1e-5)
     t0 = time.time()
     for step in range(1, a.steps + 1):
-        x, y = batch(ps)
+        x, y = (v.to(a.device) for v in batch(ps))
         loss = torch.sqrt((net(x) - y) ** 2 + 1e-6).mean()
         opt.zero_grad(); loss.backward(); opt.step(); sch.step()
         if step % 2000 == 0:
             print(step, f"loss {loss.item():.5f} {time.time()-t0:.0f}s", flush=True)
-    torch.save(net.state_dict(), ROOT / "models" / f"{a.size}.pt")
+    torch.save(net.cpu().state_dict(), a.out or ROOT / "models" / f"{a.size}.pt")
 
 
 if __name__ == "__main__":

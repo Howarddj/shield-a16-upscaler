@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fetch the camera footage listed in FOOTAGE.tsv and keep two 8-frame clips of each:
     fetch_stock.py [OUT]     (writes OUT/train and OUT/test, default frames/stock)"""
-import json, subprocess, sys, tempfile, urllib.parse, urllib.request
+import json, subprocess, sys, urllib.parse, urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -24,23 +24,20 @@ def main():
             hd = [f for f in files if f.get("width") == "1920" and f.get("height") in ("1080", "1088")
                   and f["name"].lower().endswith((".mp4", ".mov"))]
             name = min(hd, key=lambda f: int(f["size"]))["name"]
-            with tempfile.TemporaryDirectory() as tmp:
-                video = Path(tmp) / "video"
-                with get(f"https://archive.org/download/{urllib.parse.quote(ident)}/{urllib.parse.quote(name)}") as r, \
-                        video.open("wb") as f:
-                    while block := r.read(1 << 20):
-                        f.write(block)
-                seconds = float(subprocess.check_output(
-                    ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video]))
-                folder.mkdir(parents=True, exist_ok=True)
-                for clip, at in enumerate((0.3, 0.7)):
-                    subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", str(seconds * at),
-                                    "-i", video, "-frames:v", "8", "-vf", "format=gray",
-                                    folder / f"c{clip}_%02d.png"], check=True)
-                    frames = list(folder.glob(f"c{clip}_*.png"))
-                    if len(frames) != 8:  # too short: drop the partial clip
-                        for p in frames:
-                            p.unlink()
+            # ffmpeg seeks inside the remote file, so only a few MB of each one are downloaded
+            url = f"https://archive.org/download/{urllib.parse.quote(ident)}/{urllib.parse.quote(name)}"
+            seconds = float(subprocess.check_output(
+                ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", url],
+                timeout=300))
+            folder.mkdir(parents=True, exist_ok=True)
+            for clip, at in enumerate((0.3, 0.7)):
+                subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-ss", str(seconds * at),
+                                "-i", url, "-frames:v", "8", "-vf", "format=gray",
+                                folder / f"c{clip}_%02d.png"], check=True, timeout=600)
+                frames = list(folder.glob(f"c{clip}_*.png"))
+                if len(frames) != 8:  # too short: drop the partial clip
+                    for p in frames:
+                        p.unlink()
             print(split, ident, flush=True)
         except Exception as e:  # one missing item should not stop the rest
             print("failed", ident, e, flush=True)
