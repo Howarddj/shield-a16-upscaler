@@ -186,9 +186,14 @@ The detail model is trained with `train/gan.py`, which now uses that method:
 
 Sets up Python packages, downloads the training footage, trains five variants of
 `high` and writes `WORK_DIR/results/results.md`, comparing them with the shipped
-level and Anime4K GAN S. Nothing in the repo is changed. Tried end to end on a CPU
-with two training steps per stage; not yet run on a GPU. The variants are picked
-on the same clips they are reported on, so treat small differences as noise.
+level and Anime4K GAN S. Nothing in the repo is changed. The variants are picked on
+the same clips they are reported on, so treat small differences as noise.
+
+Run on an RTX 4060 (2027-01-02), no variant beat the shipped `high`; training it ten
+times longer made it worse. A rerun of the short recipe scored at stages from 500 to
+5000 steps showed 3000 only about 0.001 mean LPIPS better than the shipped weights,
+which is within the spread between reruns. Quality tuning is paused here; the next
+open question is speed on a Shield.
 
 ## Cost (estimated from the network size, not measured)
 
